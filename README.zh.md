@@ -4,7 +4,6 @@
 
 ![dsh-read-url](docs/banner.svg)
 
-[![npm](https://img.shields.io/npm/v/dsh-read-url)](https://www.npmjs.com/package/dsh-read-url)
 [![License](https://img.shields.io/github/license/2672243194/dsh-read-url)](https://github.com/2672243194/dsh-read-url/blob/main/LICENSE)
 
 DeepSeek Harness 的 URL 阅读插件：抓取任意 URL——**网页（HTML）、JSON 接口、RSS/Atom 订阅源**——**自动识别编码（UTF-16 BOM / GBK/GB2312 / UTF-8 / Big5 / Shift-JIS）**，提取干净正文（**分页长文自动拼接**），输出**省 token 的紧凑文本或结构化 Markdown**。
@@ -59,7 +58,7 @@ DeepSeek Harness 的 URL 阅读插件：抓取任意 URL——**网页（HTML）
 
 ### DSH 桌面版
 
-打开 **插件 → 添加插件**，输入 `dsh-read-url`（npm 包名）、GitHub 仓库地址或本地项目目录后安装。在插件详情检查版本，以及组件是否显示 **运行中**。
+打开 **插件 → 添加插件**，输入 GitHub 仓库地址或本地项目目录后安装。在插件详情检查版本，以及组件是否显示 **运行中**。
 
 桌面版使用独立的 `desktop` profile 和内置 DSH 运行时。CLI 各 profile 的安装及全局 CLI 升级与桌面版分别管理。手动配置本插件时，应使用桌面 profile 的 `cordis.patch.yml`。本地目录安装会链接源目录，修改代码后应重启桌面版，以加载新的模块。
 
