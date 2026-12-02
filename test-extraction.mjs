@@ -305,5 +305,12 @@ export async function runExtractionTests(m) {
     server.closeAllConnections()
     await new Promise(resolve => server.close(resolve))
   }
+  check('empty <title> and <svg><title> fall back to entity-decoded og:title and og:site_name', () => {
+    const emptyTitle = m.extract('<head><title>   </title><meta property="og:title" content="A &amp; B"><meta property="og:site_name" content="O&#39;Reilly"></head><body><svg><title>Icon</title></svg><main><p>Body</p></main></body>', 'text')
+    assert.equal(emptyTitle.title, 'A & B')
+    assert.equal(emptyTitle.siteName, "O'Reilly")
+    const svgOnly = m.extract('<head><meta property="og:title" content="Real &amp; Title"></head><body><svg><title>Icon</title></svg><main><p>Body</p></main></body>', 'text')
+    assert.equal(svgOnly.title, 'Real & Title')
+  })
   return passed
 }

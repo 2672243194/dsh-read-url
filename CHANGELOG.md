@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.9.5] - 2026-12-02
+
+### 修复
+
+- Markdown 模式折叠块级与行内流文本中的冗余缩进与换行空白（保留 `<br>` 硬换行并清理其后紧跟空格），过滤空标题与空引用块，并补充识别 `<pre class="language-...">` 代码块语言标记。
+- 页面标题提取忽略内联 `<svg><title>` 图标标题；空 `<title>` 正确回退至 `og:title`，并对 `og:title` 与 `og:site_name` 执行 HTML 实体解码与空白规范化。
+- `getDecoder` 不再缓存无效编码标签，并将解码器缓存限制在 32 条以内；`read_url_links`（`limit`）与 `read_url_site`（`maxDepth`、`maxCharsPerPage`）与其他参数一致向下取整。
+- `spa.js` 人机验证等待循环捕获页面正在重定向时 `page.content()` 的瞬态异常并继续轮询，避免提前报错中断。
+
+### 验证
+
+- 438 个单元断言、15 个真实 Chromium SPA 断言、70 项对抗探针通过（较 v1.9.4 新增 3 条单元回归断言），五类问题在 v1.9.4 同输入下完成 A/B 对照。
+- 本机 DSH 桌面 0.2.2-rc.5（Electron 44.7.0 / Node 24.21.0）通过 17 项服务集成与 3 项作用域检查。
+- 实网 152 站结果为 103 OK / 21 THIN / 4 EMPTY / 24 ERR / 0 THREW，OK 站零噪声。核心零运行时依赖，四工具 description/schema 保持 1,159/1,876 字符。
+
 ## [1.9.4] - 2026-11-15
 
 ### 修复

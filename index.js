@@ -110,10 +110,11 @@ function getDecoder(enc) {
   if (!d) {
     try {
       d = new TextDecoder(enc, { fatal: false })
+      if (decoders.size >= 32) decoders.clear()
+      decoders.set(enc, d)
     } catch {
-      d = new TextDecoder('utf-8')
+      return new TextDecoder('utf-8')
     }
-    decoders.set(enc, d)
   }
   return d
 }
@@ -932,7 +933,7 @@ export function inlineMd(html, depth = 0) {
   let m
   while ((m = re.exec(html))) {
     if (m[4] !== undefined) {
-      out += escInline(decodeTextEntities(m[4]).replace(/[ \t]{1,3145728}/g, ' '))
+      out += escInline(decodeTextEntities(m[4]).replace(/[ \t\r\n]{1,3145728}/g, ' '))
       continue
     }
     if (!m[1]) {
@@ -957,7 +958,7 @@ export function inlineMd(html, depth = 0) {
     else if (tag === 'em' || tag === 'i') out += `*${inner}*`
     else out += inner
   }
-  return img.restore(out.trim())
+  return img.restore(out.trim()).replace(/  \n +/g, '  \n')
 }
 
 // Pair structural blocks in one forward pass so nested siblings keep their
@@ -1030,7 +1031,9 @@ export function blockMd(html, depth = 0, escapeText = false) {
       re.lastIndex = block.end
     }
     if (m[4] !== undefined) {
-      const text = decodeTextEntities(m[4])
+      if (/^[ \t\r\n]*[\r\n][ \t\r\n]*$/.test(m[4])) continue
+      let text = decodeTextEntities(m[4]).replace(/[ \t\r\n]{1,3145728}/g, ' ')
+      if (out.endsWith('  \n')) text = text.replace(/^ +/, '')
       out += escapeText ? escInline(text) : text
       continue
     }
@@ -1048,7 +1051,8 @@ export function blockMd(html, depth = 0, escapeText = false) {
     if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'h5' || tag === 'h6') {
       const level = '#'.repeat(Number(tag[1]))
       // Trailing permalink glyphs are anchor decorations, not heading text.
-      out += `\n\n${level} ${inlineMd(inner, depth + 1).replace(/\s*[¶§]\s*$/, '')}`
+      const heading = inlineMd(inner, depth + 1).replace(/\s*[¶§]\s*$/, '')
+      if (heading) out += `\n\n${level} ${heading}`
     } else if (tag === 'p') {
       const t = inlineMd(inner, depth + 1)
       if (t) out += `\n\n${t}`
@@ -1057,7 +1061,7 @@ export function blockMd(html, depth = 0, escapeText = false) {
       if (t) out += `\n\n${t}\n\n`
     } else if (tag === 'blockquote') {
       const t = blockMd(inner, depth + 1, escapeText).trim()
-      out += `\n\n> ${t.replace(/\n/g, '\n> ')}\n\n`
+      if (t) out += `\n\n> ${t.replace(/\n/g, '\n> ')}\n\n`
     } else if (tag === 'pre') {
       // Strip wrapper tags FIRST, then decode entities — a literal &lt;div&gt;
       // in the code must become <div> in the fenced block, but a real nested
@@ -1066,7 +1070,9 @@ export function blockMd(html, depth = 0, escapeText = false) {
       // Language hint from common highlighter conventions: the model reads
       // ```js fenced blocks far more accurately than unlabelled ones.
       const lang =
-        /<code\b[^>]{0,1000}class=["'][^"']{0,1000}(?:language|lang)-([\w#+.-]{1,80})(?:[\s"'])/i.exec(inner)?.[1] || ''
+        /<code\b[^>]{0,1000}class=["'][^"']{0,1000}(?:language|lang)-([\w#+.-]{1,80})(?:[\s"'])/i.exec(inner)?.[1] ||
+        /(?:^|\s)(?:language|lang)-([\w#+.-]{1,80})(?=\s|$)/i.exec(htmlAttributes(`<pre${attrs}>`).class || '')?.[1] ||
+        ''
       const fence = backtickFence(code, 3)
       out += `\n\n${fence}${lang}\n${code}\n${fence}\n\n`
     } else if (tag === 'code') {
@@ -1388,11 +1394,12 @@ function anchorCandidates(anchor) {
 
 export function extract(html, mode, anchor = '') {
   html = defuseLt(html) // kills the no-'>'-tail quadratic scans before any picker runs
-  const titleTag = /<title[^>]{0,1000}>([\s\S]*?)<\/title>/i.exec(html)
-  const ogTitle = metaContent(html, 'og:title')
-  const siteName = metaContent(html, 'og:site_name')
+  const rawStripped = stripRawElements(html)
+  const titleTag = /<title[^>]{0,1000}>([\s\S]*?)<\/title>/i.exec(rawStripped.replace(/<svg[\s>][\s\S]{0,100000}?<\/svg\s*>/gi, ' '))
+  const ogTitle = decodeTextEntities(metaContent(html, 'og:title')).replace(/\s+/g, ' ').trim()
+  const siteName = decodeTextEntities(metaContent(html, 'og:site_name')).replace(/\s+/g, ' ').trim()
   const langMatch = /<html[^>]{1,1000}lang=["']([\w-]+)["']/i.exec(html)
-  const main = stripNoise(pickMain(stripRawElements(html)))
+  const main = stripNoise(pickMain(rawStripped))
   // A URL fragment scopes the read to one section of a long reference page —
   // slice at the anchor so only that section is extracted. Unmatched anchors
   // degrade to the full document instead of failing.
@@ -1444,7 +1451,7 @@ export function extract(html, mode, anchor = '') {
   }
   const byline = bylineFallback(text, { published, author })
   return {
-    title: titleTag ? textOnly(titleTag[1]) || titleTag[1].trim() : ogTitle,
+    title: (titleTag && (textOnly(titleTag[1]) || titleTag[1].trim())) || ogTitle,
     siteName,
     lang: langMatch ? langMatch[1] : '',
     published: byline.published,
@@ -2270,7 +2277,7 @@ function readLinksTool(ctx, cfg) {
     async execute(args, exec) {
       const url = String((args && args.url) || '').trim()
       if (!/^https?:\/\//i.test(url)) return { error: 'Only http/https URLs are supported' }
-      const limit = Math.max(1, Math.min(50, Number(args.limit) || cfg.maxLinks))
+      const limit = Math.floor(Math.max(1, Math.min(50, Number(args.limit) || cfg.maxLinks)))
       const signal = exec && exec.signal
       if (signal && signal.aborted) return { error: 'cancelled' }
       const route = createRoute(cfg)
@@ -2635,9 +2642,9 @@ function readUrlSiteTool(ctx, cfg) {
       const maxPages = Math.floor(Math.max(2, Math.min(50, Number(args.maxPages) || 15)))
       const signal = exec && exec.signal
       if (signal && signal.aborted) return { error: 'cancelled' }
-      const maxDepth = Math.max(1, Math.min(5, Number(args.maxDepth) || 2))
+      const maxDepth = Math.floor(Math.max(1, Math.min(5, Number(args.maxDepth) || 2)))
       const includeContent = args.includeContent === true
-      const perMax = Math.max(200, Math.min(2000, Number(args.maxCharsPerPage) || 500))
+      const perMax = Math.floor(Math.max(200, Math.min(2000, Number(args.maxCharsPerPage) || 500)))
       const { host, pages, failures } = await crawlSite(
         url, cfg, { maxPages, maxDepth, includeContent, perMax }, signal, ctx,
       )

@@ -358,6 +358,12 @@ Plus a **15-item DSH acceptance round** (a real agent driving every read_url too
 - Clean prose uses a paragraph or sentence boundary in the latter half of the requested window, avoiding tiny heading-only responses. Windows containing raw HTML retain earlier alignment. Literal examples remain available through exact-offset continuation. The 1,000-character attribute limit remains deliberate, so some pages with long attributes still expose residual markup or return a short initial window.
 - The final 152-site sweep completed with **104 OK / 21 THIN / 4 EMPTY / 23 ERR / 0 THREW**, with zero noise in OK results. The three known NOISE pages matched v1.9.3 on identical input. The 23 errors comprised 7 HTTP errors, 3 expected content-type rejections and 13 connection/DNS failures. Continuation and the five-page crawl completed successfully.
 
+### v1.9.5 Maintenance validation (2026-12-02)
+
+- **438 unit assertions, 15 real Chromium SPA assertions and 70 adversarial probes** passed (+3 new regression assertions). A/B checks against v1.9.4 confirmed fixes for indented Markdown whitespace, multiline inline prose, empty headings/blockquotes, `<pre class="language-...">` detection, `<svg><title>` non-hijacking, and entity-decoded `og:title`/`og:site_name` fallback.
+- The installed Desktop **0.2.2-rc.5 / Electron 44.7.0 / Node 24.21.0** passed **17 service checks and 3 tool-scope checks**.
+- The 152-site sweep completed with **103 OK / 21 THIN / 4 EMPTY / 24 ERR / 0 THREW**, with zero noise in OK results. Core runtime dependencies remain zero and fixed tool input remains **1,159 description characters / 1,876 schema characters**.
+
 ## Roadmap
 
 - [x] Single-page continuation (`offset` parameter)

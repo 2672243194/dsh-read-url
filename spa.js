@@ -113,7 +113,12 @@ export async function renderPage(url, externalSignal) {
       while (Date.now() - t1 < 8000) {
         if (externalSignal && externalSignal.aborted) return { error: 'cancelled' }
         await page.waitForTimeout(700)
-        html = await page.content()
+        try {
+          html = await page.content()
+        } catch {
+          // Challenge redirect in flight — wait for the next poll to read the settled page.
+          continue
+        }
         if (!looksLikeChallenge(html)) break
       }
     }

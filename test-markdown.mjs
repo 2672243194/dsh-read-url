@@ -292,5 +292,15 @@ export async function runMarkdownTests(m) {
     assert.ok(tools.read_url.output.render(args, result)[0].text.includes(expected))
   })
 
+  ok('indented HTML blocks and multiline inline prose collapse whitespace cleanly', () => {
+    assert.equal(md('<div>\n  <p>First</p>\n  <p>Second</p>\n</div>'), 'First\n\nSecond')
+    assert.equal(m.inlineMd('<p>\n  Hello\n  world\n</p><a href="/x">\n  Read\n  more\n</a>'), 'Hello world[Read more](/x)')
+    assert.equal(md('<div>a<br>\nb</div>'), 'a  \nb')
+  })
+
+  ok('empty headings/blockquotes are omitted and <pre> language class is honored', () => {
+    assert.equal(md('<h2><span></span></h2><blockquote>   </blockquote><pre class="language-js"><code>const x = 1;</code></pre>'), '```js\nconst x = 1;\n```')
+  })
+
   return passed
 }
