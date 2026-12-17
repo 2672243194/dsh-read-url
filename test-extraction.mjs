@@ -311,6 +311,8 @@ export async function runExtractionTests(m) {
     assert.equal(emptyTitle.siteName, "O'Reilly")
     const svgOnly = m.extract('<head><meta property="og:title" content="Real &amp; Title"></head><body><svg><title>Icon</title></svg><main><p>Body</p></main></body>', 'text')
     assert.equal(svgOnly.title, 'Real & Title')
+    const unquotedLang = m.extract('<html lang=en><body><main><p>Body</p></main></body></html>', 'text')
+    assert.equal(unquotedLang.lang, 'en')
   })
   return passed
 }

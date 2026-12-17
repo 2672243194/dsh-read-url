@@ -302,5 +302,14 @@ export async function runMarkdownTests(m) {
     assert.equal(md('<h2><span></span></h2><blockquote>   </blockquote><pre class="language-js"><code>const x = 1;</code></pre>'), '```js\nconst x = 1;\n```')
   })
 
+  ok('headings, paragraphs, definition lists and figcaptions separate from adjacent text', () => {
+    assert.equal(md('<div><h1>Title</h1>Some text</div><div><p>Para 1</p>Trailing text</div>'), '# Title\n\nSome text\n\nPara 1\n\nTrailing text')
+    assert.equal(md('<dl><dt>Term</dt><dd>Definition</dd></dl><figure><img alt="Chart" src="/c.png"><figcaption>Figure 1</figcaption></figure>'), 'Term\n\nDefinition\n\n![Chart](/c.png)\n\nFigure 1')
+  })
+
+  ok('empty inline formatting/links and javascript: hrefs do not emit markdown noise', () => {
+    assert.equal(m.inlineMd('<i class="fa fa-star"></i> <b></b> <a href="/icon"></a> <a href="javascript:void(0)">Click</a>'), 'Click')
+  })
+
   return passed
 }

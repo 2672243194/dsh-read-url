@@ -949,14 +949,17 @@ export function inlineMd(html, depth = 0) {
     }
     const inner = inlineMd(m[3], depth + 1)
     if (tag === 'a') {
-      const href = htmlAttributes(`<a${m[2]}>`).href
+      if (!inner.trim()) continue
+      const href = htmlAttributes(`<a${m[2]}>`).href?.trim()
       // A raw ')' in the target would terminate the markdown link early
       // (common on wiki/framework URLs) — percent-encode parens to keep the
       // link parseable by the model.
-      out += href?.trim() ? `[${inner}](${markdownTarget(href)})` : inner
-    } else if (tag === 'strong' || tag === 'b') out += `**${inner}**`
-    else if (tag === 'em' || tag === 'i') out += `*${inner}*`
-    else out += inner
+      out += href && !/^javascript:/i.test(href) ? `[${inner}](${markdownTarget(href)})` : inner
+    } else if (tag === 'strong' || tag === 'b') {
+      if (inner.trim()) out += `**${inner}**`
+    } else if (tag === 'em' || tag === 'i') {
+      if (inner.trim()) out += `*${inner}*`
+    } else out += inner
   }
   return img.restore(out.trim()).replace(/  \n +/g, '  \n')
 }
@@ -1052,11 +1055,11 @@ export function blockMd(html, depth = 0, escapeText = false) {
       const level = '#'.repeat(Number(tag[1]))
       // Trailing permalink glyphs are anchor decorations, not heading text.
       const heading = inlineMd(inner, depth + 1).replace(/\s*[¶§]\s*$/, '')
-      if (heading) out += `\n\n${level} ${heading}`
-    } else if (tag === 'p') {
+      if (heading) out += `\n\n${level} ${heading}\n\n`
+    } else if (tag === 'p' || tag === 'dt' || tag === 'figcaption' || tag === 'summary') {
       const t = inlineMd(inner, depth + 1)
-      if (t) out += `\n\n${t}`
-    } else if (tag === 'div' || tag === 'section' || tag === 'article' || tag === 'main') {
+      if (t) out += `\n\n${t}\n\n`
+    } else if (tag === 'div' || tag === 'section' || tag === 'article' || tag === 'main' || tag === 'dl' || tag === 'dd' || tag === 'figure' || tag === 'details') {
       const t = blockMd(inner, depth + 1, escapeText)
       if (t) out += `\n\n${t}\n\n`
     } else if (tag === 'blockquote') {
@@ -1152,22 +1155,24 @@ export function blockMd(html, depth = 0, escapeText = false) {
 // `key`. Attribute order is arbitrary (content may precede property/name), and
 // the content value may itself contain quotes — locate the tag first, then
 // read content from inside it with a backreference pair.
-function metaContent(html, key) {
+function collectMeta(html) {
+  const map = new Map()
   for (const m of html.matchAll(/<meta(?=[\s/>])[^>]{0,1000}>/gi)) {
     const attrs = htmlAttributes(m[0])
-    if ((attrs.property || attrs.name || '').toLowerCase() === key) return attrs.content || ''
+    const key = (attrs.property || attrs.name || '').toLowerCase()
+    if (key && !map.has(key)) map.set(key, attrs.content || '')
   }
-  return ''
+  return map
 }
 
 // Page-level metadata the model actually asks about (who wrote it, when) —
 // cheap to harvest from <meta>. publishedExplicit records whether the date
 // came from a semantic article/og key (authoritative) or a generic date/dc.date
 // stamp (often last-modified, weaker than a JSON-LD datePublished).
-function extractMeta(html) {
+function extractMeta(metaMap) {
   const getKey = (names) => {
     for (const n of names) {
-      const v = metaContent(html, n)
+      const v = metaMap.get(n) || ''
       if (v) {
         return {
           v: decodeTextEntities(v).replace(/<[^>]{1,1000}>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80),
@@ -1395,10 +1400,11 @@ function anchorCandidates(anchor) {
 export function extract(html, mode, anchor = '') {
   html = defuseLt(html) // kills the no-'>'-tail quadratic scans before any picker runs
   const rawStripped = stripRawElements(html)
+  const metaMap = collectMeta(html)
   const titleTag = /<title[^>]{0,1000}>([\s\S]*?)<\/title>/i.exec(rawStripped.replace(/<svg[\s>][\s\S]{0,100000}?<\/svg\s*>/gi, ' '))
-  const ogTitle = decodeTextEntities(metaContent(html, 'og:title')).replace(/\s+/g, ' ').trim()
-  const siteName = decodeTextEntities(metaContent(html, 'og:site_name')).replace(/\s+/g, ' ').trim()
-  const langMatch = /<html[^>]{1,1000}lang=["']([\w-]+)["']/i.exec(html)
+  const ogTitle = decodeTextEntities(metaMap.get('og:title') || '').replace(/\s+/g, ' ').trim()
+  const siteName = decodeTextEntities(metaMap.get('og:site_name') || '').replace(/\s+/g, ' ').trim()
+  const langMatch = /<html\b[^>]{1,1000}\blang\s*=\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))/i.exec(html)
   const main = stripNoise(pickMain(rawStripped))
   // A URL fragment scopes the read to one section of a long reference page —
   // slice at the anchor so only that section is extracted. Unmatched anchors
@@ -1414,7 +1420,7 @@ export function extract(html, mode, anchor = '') {
   } else {
     bodyText = textLines(scoped || main).replace(/ +/g, ' ').trim()
   }
-  const meta = extractMeta(html)
+  const meta = extractMeta(metaMap)
   const ld = jsonLdMeta(html)
   // Merge chain: explicit article:/og: meta date → JSON-LD datePublished →
   // <time datetime> (semantic markup usually marks publication, unlike the
@@ -1453,7 +1459,7 @@ export function extract(html, mode, anchor = '') {
   return {
     title: (titleTag && (textOnly(titleTag[1]) || titleTag[1].trim())) || ogTitle,
     siteName,
-    lang: langMatch ? langMatch[1] : '',
+    lang: langMatch ? (langMatch[1] || langMatch[2] || langMatch[3]) : '',
     published: byline.published,
     author: byline.author,
     text,
