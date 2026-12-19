@@ -802,9 +802,9 @@ function stripStructuralNoise(html) {
   return parts.join('')
 }
 
-function stripNoise(mainHtml) {
+function stripNoise(mainHtml, rawClean = false) {
   // Bounded attribute parsing and balanced removal preserve nested content.
-  const out = stripStructuralNoise(stripRawElements(mainHtml))
+  const out = stripStructuralNoise(rawClean ? mainHtml : stripRawElements(mainHtml))
   // Attribute names determine visibility; class heuristics apply to containers
   // so source-code tokens remain visible. Noise names match whole word segments.
   return stripBalanced(out, /<([a-z][a-z0-9-]{0,63})\b[^>]{0,1000}>/gi, (tag, name) => {
@@ -969,7 +969,7 @@ export function inlineMd(html, depth = 0) {
 function markdownBlockPairs(html) {
   const pairs = new Map()
   const stacks = new Map()
-  const structural = new Set(['div', 'section', 'article', 'main', 'blockquote', 'ul', 'ol', 'li'])
+  const structural = new Set(['div', 'section', 'article', 'main', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dd', 'figure', 'details'])
   const opaque = new Set(['pre', 'code', 'script', 'style', 'textarea', 'template', 'noscript'])
   const re = /<!--|<(\/?)([a-z][a-z0-9:-]{0,63})(?=[\s/>])/gi
   let m
@@ -1072,9 +1072,11 @@ export function blockMd(html, depth = 0, escapeText = false) {
       const code = codeText(inner).replace(/^\r?\n|\r?\n$/g, '')
       // Language hint from common highlighter conventions: the model reads
       // ```js fenced blocks far more accurately than unlabelled ones.
+      const langRe = /(?:^|\s)(?:language|lang)-([\w#+.-]{1,80})(?=\s|$)/i
+      const codeTag = /<code\b[^>]{0,1000}>/i.exec(inner)?.[0]
       const lang =
-        /<code\b[^>]{0,1000}class=["'][^"']{0,1000}(?:language|lang)-([\w#+.-]{1,80})(?:[\s"'])/i.exec(inner)?.[1] ||
-        /(?:^|\s)(?:language|lang)-([\w#+.-]{1,80})(?=\s|$)/i.exec(htmlAttributes(`<pre${attrs}>`).class || '')?.[1] ||
+        (codeTag && langRe.exec(htmlAttributes(codeTag).class || '')?.[1]) ||
+        langRe.exec(htmlAttributes(`<pre${attrs}>`).class || '')?.[1] ||
         ''
       const fence = backtickFence(code, 3)
       out += `\n\n${fence}${lang}\n${code}\n${fence}\n\n`
@@ -1091,7 +1093,7 @@ export function blockMd(html, depth = 0, escapeText = false) {
         if (!item) continue
         liRe.lastIndex = item.end - itemOffset
         const body = inner.slice(item.start - itemOffset, item.close - itemOffset)
-        const t = /<(?:ul|ol|div|section|article|main|p|pre|blockquote|h[1-6]|table)(?=[\s>])/i.test(body)
+        const t = /<(?:ul|ol|div|section|article|main|p|pre|blockquote|h[1-6]|table|dl|dt|dd|figure|figcaption|details|summary)(?=[\s>])/i.test(body)
           ? blockMd(body, depth + 1, true).replace(/\n{3,}/g, '\n\n').trim()
           : inlineMd(body, depth + 1)
         const prefix = tag === 'ol' ? `${idx++}. ` : '- '
@@ -1107,7 +1109,7 @@ export function blockMd(html, depth = 0, escapeText = false) {
     } else if (tag === 'br') {
       out += '  \n'
     } else if (tag === 'hr') {
-      out += '\n\n---'
+      out += '\n\n---\n\n'
     } else if (tag === 'table') {
       const rows = []
       let rowCount = 0, columnCount = 0
@@ -1138,7 +1140,7 @@ export function blockMd(html, depth = 0, escapeText = false) {
         // largest token sink in markdown mode; the hint keeps the model
         // aware the table continues without repeating the cell noise.
         const more = rowCount - rows.length
-        out += `\n\n${[rows[0], sep, ...rows.slice(1)].join('\n')}${more > 0 ? `\n…+${more} rows` : ''}`
+        out += `\n\n${[rows[0], sep, ...rows.slice(1)].join('\n')}${more > 0 ? `\n…+${more} rows` : ''}\n\n`
       }
     } else if (tag === 'a' || tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') {
       const t = inlineMd(m[0], depth + 1)
@@ -1160,7 +1162,8 @@ function collectMeta(html) {
   for (const m of html.matchAll(/<meta(?=[\s/>])[^>]{0,1000}>/gi)) {
     const attrs = htmlAttributes(m[0])
     const key = (attrs.property || attrs.name || '').toLowerCase()
-    if (key && !map.has(key)) map.set(key, attrs.content || '')
+    const val = attrs.content || ''
+    if (key && val && !map.has(key)) map.set(key, val)
   }
   return map
 }
@@ -1405,7 +1408,7 @@ export function extract(html, mode, anchor = '') {
   const ogTitle = decodeTextEntities(metaMap.get('og:title') || '').replace(/\s+/g, ' ').trim()
   const siteName = decodeTextEntities(metaMap.get('og:site_name') || '').replace(/\s+/g, ' ').trim()
   const langMatch = /<html\b[^>]{1,1000}\blang\s*=\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))/i.exec(html)
-  const main = stripNoise(pickMain(rawStripped))
+  const main = stripNoise(pickMain(rawStripped), true)
   // A URL fragment scopes the read to one section of a long reference page —
   // slice at the anchor so only that section is extracted. Unmatched anchors
   // degrade to the full document instead of failing.

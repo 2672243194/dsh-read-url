@@ -368,6 +368,12 @@ Plus a **15-item DSH acceptance round** (a real agent driving every read_url too
 - **440 unit assertions, 15 real Chromium SPA assertions and 70 adversarial probes** passed (+2 new regression assertions). A/B checks against v1.9.5 confirmed fixes for trailing heading/paragraph separation, definition lists (`dl`/`dt`/`dd`) and `figure`/`figcaption`/`details`/`summary` blocks, empty inline formatting/link noise, `javascript:` links, single-pass `<meta>` extraction, and unquoted `<html lang=...>`.
 - The installed Desktop **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** passed **17 service checks**. Core runtime dependencies remain zero and fixed tool input remains **1,159 description characters / 1,876 schema characters**.
 
+### v1.9.7 Maintenance validation (2026-12-19)
+
+- **441 unit assertions, 15 real Chromium SPA assertions and 70 adversarial probes** passed (+1 new regression assertion). A/B checks against v1.9.6 confirmed fixes for `<table>`/`<hr>` trailing separation, `dl`/`dd`/`figure`/`details` pairing and list-item handling, `<pre><code>` language token boundaries (including unquoted `class=language-...`), empty `<meta>` shadowing, and avoiding a redundant `stripRawElements` pass.
+- The installed Desktop **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** passed **17 service checks**.
+- The 152-site sweep completed with **107 OK / 19 THIN / 4 EMPTY / 22 ERR / 0 THREW**, with zero noise in OK results. Core runtime dependencies remain zero and fixed tool input remains **1,159 description characters / 1,876 schema characters**.
+
 ## Roadmap
 
 - [x] Single-page continuation (`offset` parameter)

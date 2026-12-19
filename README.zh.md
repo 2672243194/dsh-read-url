@@ -368,6 +368,12 @@ v1.4.0 复验（2026-08-28，代理环境）：python-docs stdtypes.html 锚点�
 - **440 个单元断言、15 个真实 Chromium SPA 断言、70 项对抗探针**通过（新增 2 条单元回归断言），并与 v1.9.5 完成同输入 A/B 对照，确认标题/段落尾随分隔、定义列表（`dl`/`dt`/`dd`）与 `figure`/`figcaption`/`details`/`summary` 块级分隔、空行内格式/图标链接噪声清除、`javascript:` 伪链接降级、单次 `<meta>` 扫描及无引号 `<html lang=...>` 识别均已生效。
 - 本机桌面 **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** 通过 **17 项服务集成**检查。核心零运行时依赖，工具固定输入仍为 **description 1,159 字符 / schema 1,876 字符**。
 
+### v1.9.7 维护验证（2026-12-19）
+
+- **441 个单元断言、15 个真实 Chromium SPA 断言、70 项对抗探针**通过（新增 1 条单元回归断言），并与 v1.9.6 完成同输入 A/B 对照，确认 `<table>`/`<hr>` 尾随分隔、`dl`/`dd`/`figure`/`details` 块级配对与列表内识别、`<pre><code>` 语言词边界（含无引号 `class=language-...`）、空 `<meta>` 占位及消除重复 `stripRawElements` 扫描均已生效。
+- 本机桌面 **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** 通过 **17 项服务集成**检查。
+- 实网 152 站为 **107 OK / 19 THIN / 4 EMPTY / 22 ERR / 0 THREW**，OK 站零噪声。核心零运行时依赖，工具固定输入仍为 **description 1,159 字符 / schema 1,876 字符**。
+
 ## Roadmap
 
 - [x] 单页多段续读（`offset` 参数）

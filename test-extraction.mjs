@@ -313,6 +313,8 @@ export async function runExtractionTests(m) {
     assert.equal(svgOnly.title, 'Real & Title')
     const unquotedLang = m.extract('<html lang=en><body><main><p>Body</p></main></body></html>', 'text')
     assert.equal(unquotedLang.lang, 'en')
+    const metaFallback = m.extract('<head><meta name="author" content=""><meta name="author" content="Alice"></head><body><main><p>Body</p></main></body>', 'text')
+    assert.equal(metaFallback.author, 'Alice')
   })
   return passed
 }

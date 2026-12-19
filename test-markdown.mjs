@@ -311,5 +311,12 @@ export async function runMarkdownTests(m) {
     assert.equal(m.inlineMd('<i class="fa fa-star"></i> <b></b> <a href="/icon"></a> <a href="javascript:void(0)">Click</a>'), 'Click')
   })
 
+  ok('tables separate from trailing text, dl inside li stays structured, and code lang requires token boundaries', () => {
+    assert.equal(md('<div><table><tr><th>A</th></tr><tr><td>1</td></tr></table>After table</div>'), '| A |\n| --- |\n| 1 |\n\nAfter table')
+    assert.equal(md('<pre><code class="my-lang-js">x=1</code></pre><pre><code class=language-py>y=2</code></pre>'), '```\nx=1\n```\n\n```py\ny=2\n```')
+    assert.equal(md('<ul><li><dl><dt>Key</dt><dd>Val</dd></dl></li></ul>'), '- Key\n\n  Val')
+    assert.equal(md('<details><summary>Outer</summary><details><summary>Inner</summary><p>Deep</p></details>Outer tail</details>'), 'Outer\n\nInner\n\nDeep\n\nOuter tail')
+  })
+
   return passed
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.9.7] - 2026-12-19
+
+### 修复
+
+- 补齐 `dl`、`dd`、`figure`、`details` 在 `markdownBlockPairs` 中的块级配对，并在 `<li>` 块级判定中识别 `dl`/`dt`/`dd`/`figure`/`figcaption`/`details`/`summary`，避免嵌套折叠块提前闭合或列表内定义列表粘连。
+- 为 `blockMd` 的 `<table>` 与 `<hr>` 补充尾随段落分隔，修复表格紧跟正文时粘连的问题。
+- `<pre><code>` 代码块语言标记改用 `htmlAttributes` 按词边界匹配，避免 `class="my-lang-js"` 误识别，并支持无引号 `class=language-py`。
+- `collectMeta` 跳过空 `content` 的 `<meta>` 标签，避免空值挡住后续同名有效元数据。
+- `extract` 已执行 `stripRawElements` 后向 `stripNoise` 传入标记，省去一次重复的全文原始标签扫描。
+
+### 验证
+
+- 441 个单元断言、15 个真实 Chromium SPA 断言、70 项对抗探针通过（较 v1.9.6 新增 1 条单元回归断言），并在 v1.9.6 同输入下完成 A/B 对照。
+- 本机 DSH 桌面 0.3.0-rc.2（Electron 44.11.5 / Node 24.22.3）通过 17 项服务集成检查。
+- 实网 152 站为 107 OK / 19 THIN / 4 EMPTY / 22 ERR / 0 THREW，OK 站零噪声；续读、批量与五页站点抓取均通过。核心零运行时依赖，四工具 description/schema 保持 1,159/1,876 字符。
+
 ## [1.9.6] - 2026-12-17
 
 ### 修复
