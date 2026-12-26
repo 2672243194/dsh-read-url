@@ -2,7 +2,7 @@
 // measures behaviour/time on pathological inputs and prints findings.
 import {
   extract, blockMd, inlineMd, findNextLink, smartTruncate, compactJson,
-  decodeBuffer, decodeTextEntities, raceFirstSuccess, readUrl,
+  decodeBuffer, decodeTextEntities, raceFirstSuccess, readUrl, densityFilter,
 } from './index.js'
 const textOnly = (html) => extract(`<body>${html}</body>`, 'text').text
 import { looksBinary } from './proxy-fallback.js'
@@ -44,6 +44,7 @@ const UNCLOSED = `<div>${'<div>'.repeat(10000)}${'</di '.repeat(10000)}`
 t('blockMd 10k unclosed nested divs', () => blockMd(UNCLOSED).length)
 // a-tag lazy scan with no closing </a>
 t('textOnly 200k anchors never closed', () => textOnly(`<a href="/x">${'y'.repeat(200000)}`).length)
+t('densityFilter 25k unclosed anchors after one closed anchor', () => densityFilter(`<div><a href="/x">ok</a>${'<a>'.repeat(25000)}</div><div>Body text</div>`).length)
 // extractLinks: thousands of anchors, some malformed
 const MANY_ANCHORS = Array.from({ length: 20000 }, (_, i) => `<a href="/p${i}">t${i}</a>`).join('')
 t('extractLinks via findNextLink 20k anchors', () => findNextLink(MANY_ANCHORS, 'https://x.com/'))

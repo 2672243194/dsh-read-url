@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.9.8] - 2026-12-26
+
+### 修复
+
+- 修复 `extractLinks` 先写入 `seen` 再检查可见文本导致空图链接遮蔽后续文章链接的缺陷；支持回退读取 `aria-label`/`title` 适配图标链接，并过滤无意义的裸 `href="#"` 占位链接。
+- 新增 `stripNavNoise`（剥离 HTML 注释及 `<script>`/`<style>`/`<textarea>`/`<template>`，保留 `<noscript>`），用于 `extractLinks`、`findNextLink` 与 `metaRefreshTarget`，避免脚本字符串或注释中的假链接触发误提取或误跳转。
+- 将 `densityFilter` 内的 `linkTextLength` 改为严格线性 `open`/`close` 双指针扫描，消除单个 `</a>` 后跟大量未闭合 `<a>` 时的平方级回溯（25k 样本从 513.5ms 降至 1.9ms / 探针 0.7ms）。
+- 优化 `parseFeed`：RSS 2.0 缺失 `<link>` 时回退读取 `isPermaLink !== "false"` 的 `http(s)` `<guid>`；当条目 `summary === title` 时省略重复摘要行以节省 token。
+- `textLines` 补充 `<details>`/`<summary>` 段落分隔，与 Markdown 模式保持一致。
+- `read_url_batch` 改用 `new URL(u).href` 归一化去重（保留 `#fragment` 独立性），合并尾部斜杠与主机名大小写差异，避免重复抓取与重复输出。
+
+### 验证
+
+- 443 个单元断言、15 个真实 Chromium SPA 断言、71 项对抗探针通过（较 v1.9.7 新增 2 条单元回归断言、1 条对抗探针），六类问题在 v1.9.7 同输入下完成 A/B 对照。
+- 本机 DSH 桌面 0.3.0-rc.5（Electron 44.11.5 / Node 24.22.3）通过 17 项服务集成检查。
+- 实网 152 站为 102 OK / 22 THIN / 5 EMPTY / 23 ERR / 0 THREW，OK 站零噪声；续读、批量与五页站点抓取均通过。核心零运行时依赖，四工具 description/schema 保持 1,159/1,876 字符。
+
 ## [1.9.7] - 2026-12-19
 
 ### 修复

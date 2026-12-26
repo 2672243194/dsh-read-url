@@ -374,6 +374,12 @@ Plus a **15-item DSH acceptance round** (a real agent driving every read_url too
 - The installed Desktop **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** passed **17 service checks**.
 - The 152-site sweep completed with **107 OK / 19 THIN / 4 EMPTY / 22 ERR / 0 THREW**, with zero noise in OK results. Core runtime dependencies remain zero and fixed tool input remains **1,159 description characters / 1,876 schema characters**.
 
+### v1.9.8 Maintenance validation (2026-12-26)
+
+- **443 unit assertions, 15 real Chromium SPA assertions and 71 adversarial probes** passed (+2 new unit assertions, +1 new probe). A/B checks against v1.9.7 confirmed fixes for empty image-wrapper link shadowing, `aria-label`/`title` fallback, bare `#` filtering, script/comment stripping in navigation scanners, linear `densityFilter` anchor scanning (25k unclosed `<a>`: 513.5ms → 1.9ms), RSS `<guid>` permalink fallback & duplicate-summary omission, `textLines` `<details>`/`<summary>` breaks, and normalized URL deduplication in `read_url_batch`.
+- The installed Desktop **0.3.0-rc.5 / Electron 44.11.5 / Node 24.22.3** passed **17 service checks**.
+- The 152-site sweep completed with **102 OK / 22 THIN / 5 EMPTY / 23 ERR / 0 THREW**, with zero noise in OK results. Core runtime dependencies remain zero and fixed tool input remains **1,159 description characters / 1,876 schema characters**.
+
 ## Roadmap
 
 - [x] Single-page continuation (`offset` parameter)

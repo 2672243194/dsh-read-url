@@ -262,6 +262,7 @@ export async function runExtractionTests(m) {
     '/rdf': '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel><title>RSS 1</title></channel><item><title>Story</title><link>/article</link><description>Body</description></item></rdf:RDF>',
     '/unsafe': '<feed><title>News</title><entry><title>Safe title</title><link href="javascript:alert(1)"/><summary type="html">&lt;b&gt;Summary&lt;/b&gt;</summary></entry></feed>',
     '/rss-relative': '<rss><channel><title>Feed</title><item><title>One</title><link><![CDATA[/article?a=1&b=2]]></link><description><![CDATA[<b>Summary</b>]]></description></item></channel></rss>',
+    '/rss-guid': '<rss><channel><title>Feed</title><item><title>Breaking News</title><guid isPermaLink="true">https://guid-fixture.invalid/1</guid><description>Breaking News</description></item><item><title>No Link</title><guid isPermaLink="false">https://guid-fixture.invalid/2</guid><description>Different summary</description></item></channel></rss>',
   }
   const server = createServer((req, res) => {
     res.setHeader('content-type', 'application/xml; charset=utf-8')
@@ -301,6 +302,13 @@ export async function runExtractionTests(m) {
       assert.equal(rss.links[0].url, origin + '/article?a=1&b=2')
       assert.equal(rss.links[0].summary, 'Summary')
     })
+    const guid = await read('/rss-guid')
+    check('RSS falls back to permalink guid and omits title-duplicate summary lines', () => {
+      assert.equal(guid.links[0].url, 'https://guid-fixture.invalid/1')
+      assert.equal(guid.links[1].url, '')
+      assert.ok(!guid.text.includes('Breaking News\n  Breaking News'))
+      assert.ok(guid.text.includes('Different summary'))
+    })
   } finally {
     server.closeAllConnections()
     await new Promise(resolve => server.close(resolve))
@@ -315,6 +323,8 @@ export async function runExtractionTests(m) {
     assert.equal(unquotedLang.lang, 'en')
     const metaFallback = m.extract('<head><meta name="author" content=""><meta name="author" content="Alice"></head><body><main><p>Body</p></main></body>', 'text')
     assert.equal(metaFallback.author, 'Alice')
+    const detailsText = m.extract('<main><details><summary>FAQ Title</summary>Answer text</details></main>', 'text')
+    assert.equal(detailsText.text, 'FAQ Title\n\nAnswer text')
   })
   return passed
 }

@@ -374,6 +374,12 @@ v1.4.0 复验（2026-08-28，代理环境）：python-docs stdtypes.html 锚点�
 - 本机桌面 **0.3.0-rc.2 / Electron 44.11.5 / Node 24.22.3** 通过 **17 项服务集成**检查。
 - 实网 152 站为 **107 OK / 19 THIN / 4 EMPTY / 22 ERR / 0 THREW**，OK 站零噪声。核心零运行时依赖，工具固定输入仍为 **description 1,159 字符 / schema 1,876 字符**。
 
+### v1.9.8 维护验证（2026-12-26）
+
+- **443 个单元断言、15 个真实 Chromium SPA 断言、71 项对抗探针**通过（新增 2 条单元回归断言、1 条对抗探针），并与 v1.9.7 完成同输入 A/B 对照，确认空图链接遮蔽修复、`aria-label`/`title` 回退、裸 `#` 过滤、导航扫描剥离脚本与注释、`densityFilter` 线性扫描（25k 未闭合 `<a>` 由 513.5ms 降至 1.9ms）、RSS `<guid>` 回退与重复摘要省略、`textLines` `<details>`/`<summary>` 分隔以及 `read_url_batch` 归一化去重均已生效。
+- 本机桌面 **0.3.0-rc.5 / Electron 44.11.5 / Node 24.22.3** 通过 **17 项服务集成**检查。
+- 实网 152 站为 **102 OK / 22 THIN / 5 EMPTY / 23 ERR / 0 THREW**，OK 站零噪声。核心零运行时依赖，工具固定输入仍为 **description 1,159 字符 / schema 1,876 字符**。
+
 ## Roadmap
 
 - [x] 单页多段续读（`offset` 参数）

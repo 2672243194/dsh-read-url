@@ -130,5 +130,24 @@ export async function runNavigationTests(m) {
       else assert.equal(result.url, target)
     }
   })
+
+  await check('navigation ignores scripts/comments, drops bare # links, and preserves card links behind empty wrappers', async () => {
+    assert.equal(m.findNextLink('<script>var x = \'<a href="/fake">Next</a>\';</script><!-- <a href="/ghost">Next</a> --><a href="/real">Next</a>', base), `${origin}/real`)
+    assert.equal(m.metaRefreshTarget('<!-- <meta http-equiv="refresh" content="0;url=/ghost"> --><noscript><meta http-equiv="refresh" content="0;url=/real"></noscript>', base), `${origin}/real`)
+    const cardTools = {}
+    let batchFetches = 0
+    const cardHtml = '<script>const t = \'<a href="/fake">Fake</a>\';</script><!-- <a href="/ghost">Ghost</a> --><a href="/post/1"><img src="c.jpg"></a><h2><a href="/post/1">My Article</a></h2><a href="#">Top</a><a href="/docs" aria-label="Documentation"><svg></svg></a>'
+    const cardWeb = { fetch: async ({ url }) => { batchFetches++; return { statusCode: 200, url, body: { kind: 'html', content: cardHtml } } } }
+    m.apply({ tools: { register: tool => { cardTools[tool.name] = tool } }, effect: () => {}, get: key => key === 'web' ? cardWeb : undefined }, { spaRender: false, paginate: false, cacheTtlMs: 0 })
+    const res = await cardTools.read_url_links.execute({ url: `${origin}/cards` })
+    assert.deepEqual(res.links, [
+      { title: 'My Article', url: `${origin}/post/1` },
+      { title: 'Documentation', url: `${origin}/docs` },
+    ])
+    batchFetches = 0
+    const batch = await cardTools.read_url_batch.execute({ urls: [`${origin}`, `${origin}/`, `${origin.toUpperCase()}/`, `${origin}/#sec`] })
+    assert.equal(batch.total, 2)
+    assert.equal(batchFetches, 2)
+  })
   return passed
 }

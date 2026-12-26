@@ -497,7 +497,7 @@ function textLines(html) {
     .replace(/<textarea[\s>][\s\S]*?<\/textarea\s*>/gi, ' ')
     .replace(/<noscript[\s>][\s\S]*?<\/noscript>/gi, ' ')
     .replace(/<br\b[^>]{0,1000}\/?>/gi, '\n')
-    .replace(/<\/?(?:p|div|section|article|main|h[1-6]|li|ul|ol|table|tbody|thead|tfoot|tr|blockquote|pre|figcaption|dt|dd|dl|figure|fieldset|option)\b[^>]{0,1000}>/gi, '\n')
+    .replace(/<\/?(?:p|div|section|article|main|h[1-6]|li|ul|ol|table|tbody|thead|tfoot|tr|blockquote|pre|figcaption|dt|dd|dl|figure|fieldset|option|details|summary)\b[^>]{0,1000}>/gi, '\n')
     .replace(/<[^>]{1,1000}>/g, ' '))
   const lines = []
   for (const rawLine of cleaned.replace(ZW_RE, '').split('\n')) {
@@ -578,6 +578,16 @@ function parseFeed(xml, limit, baseUrl = '') {
     } else {
       const rawLink = field(it, 'link')?.[2]?.trim()
       if (rawLink) link = resolve(rawLink.replace(/<!\[CDATA\[([\s\S]{0,10000}?)\]\]>/g, '$1'), itemBase)
+      if (!link) {
+        const gm = field(it, 'guid')
+        if (gm) {
+          const gAttrs = htmlAttributes(gm[0].slice(0, gm[0].indexOf('>') + 1))
+          const rawGuid = gm[2].replace(/<!\[CDATA\[([\s\S]{0,10000}?)\]\]>/g, '$1').trim()
+          if (gAttrs.ispermalink?.toLowerCase() !== 'false' && /^https?:\/\//i.test(rawGuid)) {
+            link = resolve(rawGuid, itemBase)
+          }
+        }
+      }
     }
     // Namespaced fields (WordPress <content:encoded>) pair via a captured
     // name + backreference: the closer must match the SAME name, so a
@@ -590,7 +600,7 @@ function parseFeed(xml, limit, baseUrl = '') {
   const lines = []
   for (const it of items) {
     lines.push(`- ${it.title}${it.url ? ` — ${it.url}` : ''}`)
-    if (it.summary) lines.push(`  ${it.summary}`)
+    if (it.summary && it.summary !== it.title) lines.push(`  ${it.summary}`)
   }
   return { title: feedTitle, count: items.length, items, text: lines.join('\n') }
 }
@@ -606,9 +616,18 @@ const BLOCK_OPEN_RE = /<(?:p|div|section|article|main|h[1-6]|table|tbody|tr|ul|o
 function linkTextLength(html) {
   if (!/<\/a/i.test(html)) return 0 // no anchor can pair — skip the scan
   let n = 0
-  const re = /<a[\s>][\s\S]*?<\/a\s*>/gi
+  const open = /<a(?=[\s>])/gi
+  const close = /<\/a\s{0,1000}>/gi
   let m
-  while ((m = re.exec(html))) n += textOnly(m[0]).length
+  while ((m = open.exec(html))) {
+    const tagEnd = html.indexOf('>', open.lastIndex)
+    if (tagEnd < 0) break
+    close.lastIndex = tagEnd + 1
+    const end = close.exec(html)
+    if (!end) break
+    n += textOnly(html.slice(tagEnd + 1, end.index)).length
+    open.lastIndex = close.lastIndex
+  }
   return n
 }
 
@@ -737,8 +756,10 @@ function htmlAttributes(tag) {
 }
 
 // Raw-text elements and comments cannot supply visible document containers.
-function stripRawElements(html) {
-  const open = /<!--|<(script|style|textarea|noscript|template)(?=[\s>])[^>]{0,1000}>/gi
+function stripRawElements(html, keepNoscript = false) {
+  const open = keepNoscript
+    ? /<!--|<(script|style|textarea|template)(?=[\s>])[^>]{0,1000}>/gi
+    : /<!--|<(script|style|textarea|noscript|template)(?=[\s>])[^>]{0,1000}>/gi
   const parts = []
   let last = 0
   let m
@@ -1610,7 +1631,13 @@ function* navigationAnchors(html) {
   }
 }
 
+function stripNavNoise(html) {
+  if (!html || !/<!--|<(?:script|style|textarea|template)(?=[\s>])/i.test(html)) return html || ''
+  return stripRawElements(html, true)
+}
+
 function extractLinks(html, limit, baseUrl) {
+  html = stripNavNoise(html)
   const links = []
   const seen = new Set()
   // Accept relative hrefs too — most real pages link internally with relative
@@ -1626,7 +1653,7 @@ function extractLinks(html, limit, baseUrl) {
   for (const { attrs, body } of navigationAnchors(html)) {
     if (links.length >= limit || scans++ >= maxScans) break
     const href = decodeUrlAttribute(attrs.href).trim()
-    if (!href || /^(javascript|mailto|tel|data):/i.test(href)) continue
+    if (!href || href === '#' || /^(javascript|mailto|tel|data):/i.test(href)) continue
     let url
     try {
       url = linkBase ? new URL(href, linkBase).href : new URL(href).href
@@ -1638,11 +1665,14 @@ function extractLinks(html, limit, baseUrl) {
     // crawl queues.
     if (!/^https?:/i.test(url)) continue
     // dedupe: nav bars repeat the same links many times — one entry per URL
-    // keeps the link list compact (tokens) without losing coverage
+    // keeps the link list compact (tokens) without losing coverage. Only mark
+    // seen once a label is found so an empty image-wrapper anchor cannot hide
+    // a following titled link to the same URL.
     if (seen.has(url)) continue
+    const t = textOnly(body) || decodeTextEntities(attrs['aria-label'] || attrs.title || '').replace(/\s+/g, ' ').trim()
+    if (!t) continue
     seen.add(url)
-    const t = textOnly(body)
-    if (t) links.push({ title: t.slice(0, 80), url })
+    links.push({ title: t.slice(0, 80), url })
   }
   return links
 }
@@ -1663,9 +1693,10 @@ function hostOf(url) {
 const NEXT_TEXT_RE = /^(?:[›»>]{1,3}\s{0,4})?(?:下一页|下页|下一頁|下頁|后一页|後一頁|next page|next|older entries|[›»>]{1,3})(?:\s{0,4}[›»>]{1,3})?$/i
 
 export function findNextLink(html, baseUrl) {
+  html = stripNavNoise(html)
   // Same <base href> rule as extractLinks: frame/forum sites pin their
   // document base, and a "next page" link resolves against it.
-  const base = detectBaseHref(html || '', baseUrl)
+  const base = detectBaseHref(html, baseUrl)
   const resolve = (href) => {
     if (!href?.trim()) return null
     try {
@@ -1778,10 +1809,11 @@ export function compactJson(value) {
 // with content, not a shell. A bare timed refresh with no url part reloads
 // the same page — null. Non-http(s) targets are refused.
 export function metaRefreshTarget(html, baseUrl) {
+  html = stripNavNoise(html)
   // Locate the refresh <meta> tag first (any attribute order / case), then
   // read content from inside that tag — a forward regex would demand
   // http-equiv before content and miss the reversed order.
-  for (const { attrs } of navigationTags(html || '', /<meta(?=[\s/>])/gi)) {
+  for (const { attrs } of navigationTags(html, /<meta(?=[\s/>])/gi)) {
     if (![attrs['http-equiv'], attrs.name].some(value => value?.toLowerCase() === 'refresh')) continue
     if (!Object.hasOwn(attrs, 'content')) continue
     const content = decodeUrlAttribute(attrs.content).trim()
@@ -2413,8 +2445,10 @@ function readUrlBatchTool(ctx, cfg) {
         .map((u) => String(u).trim())
         .filter(Boolean)
         .filter((u) => {
-          if (seenUrl.has(u)) return false
-          seenUrl.add(u)
+          let key = u
+          try { key = new URL(u).href } catch {}
+          if (seenUrl.has(key)) return false
+          seenUrl.add(key)
           return true
         })
       if (!urls.length) return { error: 'urls array is required (1-10 http(s) URLs)' }
